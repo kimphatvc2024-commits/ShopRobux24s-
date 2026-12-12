@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShopRobux24s - Roblox Store</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f6f8;color:#222;font-family:Arial,sans-serif}
+header{background:#ff762b;color:white;padding:17px 16px}
+.top{display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:23px;font-weight:900}
+nav{display:flex;gap:17px;margin-top:18px;font-size:14px}
+nav a{color:white;text-decoration:none}
+.container{max-width:850px;margin:auto;padding:15px}
+.banner{background:linear-gradient(120deg,#ff792e,#ffae45);color:white;border-radius:14px;padding:25px 18px;margin-bottom:17px}
+.banner h2{font-size:25px;margin:0 0 8px}
+.panel{background:white;padding:17px;border-radius:13px;margin-bottom:15px;box-shadow:0 2px 9px #0000000a}
+h3{margin:0 0 15px;font-size:18px}
+input,select{width:100%;padding:13px;border:1px solid #ddd;border-radius:9px;margin:7px 0 13px;font-size:15px;background:white}
+button{border:0;border-radius:9px;padding:12px 15px;background:#ff762b;color:white;font-weight:bold;font-size:14px;cursor:pointer}
+button:active{opacity:.8}
+button.secondary{background:#eee;color:#333}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:11px}
+.product{border:1px solid #eee;border-radius:11px;padding:15px;text-align:center;cursor:pointer}
+.product.active{border:2px solid #ff762b;background:#fff7f1}
+.robux{font-size:21px;font-weight:900;margin:8px 0}
+.price{color:#ff762b;font-weight:bold}
+.small{font-size:12px;color:#888}
+.full{width:100%}
+.total{display:flex;justify-content:space-between;font-weight:bold;margin:15px 0}
+.hidden{display:none}
+.order{border:1px solid #eee;border-radius:10px;padding:12px;margin:10px 0;font-size:14px}
+.status{color:#d97706;font-weight:bold}
+footer{text-align:center;color:#999;padding:25px;font-size:12px}
+.admin-product{display:flex;gap:8px;align-items:center;margin:10px 0}
+.admin-product input{margin:0;min-width:0}
+@media(min-width:600px){.grid{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+
+<header>
+ <div class="top">
+  <div class="logo">🟠 ShopRobux24s</div>
+  <button onclick="showAdmin()">ADMIN</button>
+ </div>
+ <nav>
+  <a href="#home">Trang chủ</a>
+  <a href="#shop">Mua Robux</a>
+  <a href="#history">Lịch sử</a>
+ </nav>
+</header>
+
+<div class="container" id="home">
+ <div class="banner">
+  <h2>SHOP ROBUX 24S</h2>
+  <p>Nạp Robux nhanh chóng - Hỗ trợ khách hàng 24/7</p>
+  <b>Chào mừng bạn đến với ShopRobux24s!</b>
+ </div>
+
+ <div class="panel">
+  <h3>👤 Thông tin tài khoản Roblox</h3>
+  <input id="username" placeholder="Nhập tên tài khoản Roblox">
+  <p class="small">Hãy kiểm tra kỹ tên tài khoản trước khi đặt hàng.</p>
+ </div>
+
+ <div class="panel" id="shop">
+  <h3>🎮 Chọn gói Robux</h3>
+  <div class="grid" id="products"></div>
+  <div class="total">
+   <span>Tổng thanh toán</span>
+   <span id="total">0đ</span>
+  </div>
+  <button class="full" onclick="checkout()">TIẾP TỤC MUA</button>
+ </div>
+
+ <div class="panel hidden" id="payment">
+  <h3>💳 Xác nhận đơn hàng</h3>
+  <div id="selectedInfo"></div>
+  <label>Phương thức thanh toán</label>
+  <select id="method">
+   <option>Thẻ Viettel</option>
+   <option>Thẻ Mobifone</option>
+   <option>Thẻ Vinaphone</option>
+   <option>Chuyển khoản ngân hàng</option>
+  </select>
+  <label>Mệnh giá dự kiến</label>
+  <select id="denomination">
+   <option>10.000đ</option>
+   <option>20.000đ</option>
+   <option>50.000đ</option>
+   <option>100.000đ</option>
+   <option>200.000đ</option>
+   <option>500.000đ</option>
+  </select>
+  <input id="reference" placeholder="Mã tham chiếu giao dịch (nếu có)">
+  <p class="small">Không nhập mã PIN hoặc serial thẻ cào tại đây. Chỉ gửi thông tin tham chiếu không nhạy cảm.</p>
+  <button class="full" onclick="submitOrder()">GỬI ĐƠN HÀNG</button>
+  <button class="secondary full" style="margin-top:8px" onclick="closePayment()">Quay lại</button>
+ </div>
+
+ <div class="panel" id="history">
+  <h3>📋 Lịch sử giao dịch</h3>
+  <div id="orders">Chưa có giao dịch.</div>
+ </div>
+
+ <div class="panel hidden" id="admin">
+  <h3>⚙️ QUẢN LÝ ADMIN</h3>
+  <p class="small">Bản thử nghiệm: khu vực này chưa có xác thực Admin bảo mật.</p>
+  <h4>Quản lý gói Robux</h4>
+  <div id="editProducts"></div>
+  <button onclick="addProduct()">+ Thêm gói</button>
+  <button onclick="saveProducts()">LƯU BẢNG GIÁ</button>
+  <hr style="border:0;border-top:1px solid #eee;margin:20px 0">
+  <h4>Quản lý đơn hàng</h4>
+  <div id="adminOrders">Chưa có đơn hàng.</div>
+  <button class="secondary" onclick="hideAdmin()">Đóng Admin</button>
+ </div>
+</div>
+
+<footer>
+ ShopRobux24s © 2026<br>
+ Website thử nghiệm - Không phải website chính thức của Roblox.
+</footer>
+
+<script>
+let products=JSON.parse(localStorage.getItem("sr_products"))||[
+ {name:"100 Robux",price:25000},
+ {name:"200 Robux",price:50000},
+ {name:"400 Robux",price:100000},
+ {name:"800 Robux",price:200000},
+ {name:"1700 Robux",price:400000},
+ {name:"4500 Robux",price:900000}
+];
+
+let orders=JSON.parse(localStorage.getItem("sr_orders"))||[];
+let selected=-1;
+
+function money(n){
+ return Number(n).toLocaleString("vi-VN")+"đ";
+}
+function renderProducts(){
+ document.getElementById("products").innerHTML=products.map((p,i)=>`
+ <div class="product ${selected===i?'active':''}" onclick="choose(${i})">
+  <div style="font-size:27px">💎</div>
+  <div class="robux">${p.name}</div>
+  <div class="price">${money(p.price)}</div>
+ </div>`).join("");
+ document.getElementById("total").innerText=selected<0?"0đ":money(products[selected].price);
+}
+function choose(i){
+ selected=i;
+ renderProducts();
+}
+function checkout(){
+ let user=document.getElementById("username").value.trim();
+ if(!user)return alert("Nhập tên tài khoản Roblox trước!");
+ if(selected<0)return alert("Hãy chọn gói Robux!");
+ document.getElementById("selectedInfo").innerHTML=
+ `<p>Tài khoản: <b>${escapeHTML(user)}</b></p>
+ <p>Gói: <b>${escapeHTML(products[selected].name)}</b></p>
+ <p>Giá: <b>${money(products[selected].price)}</b></p>`;
+ document.getElementById("payment").classList.remove("hidden");
+ document.getElementById("payment").scrollIntoView({behavior:"smooth"});
+}
+function closePayment(){
+ document.getElementById("payment").classList.add("hidden");
+}
+function submitOrder(){
+ let user=document.getElementById("username").value.trim();
+ let ref=document.getElementById("reference").value.trim();
+ if(!ref)return alert("Nhập mã tham chiếu giao dịch hoặc thông tin đối soát!");
+ let p=products[selected];
+ orders.unshift({
+  id:"SR"+Date.now(),
+  user:user,
+  package:p.name,
+  price:p.price,
+  method:document.getElementById("method").value,
+  ref:ref,
+  status:"Chờ duyệt"
+ });
+ localStorage.setItem("sr_orders",JSON.stringify(orders));
+ renderOrders();
+ closePayment();
+ alert("Đã tạo đơn thử nghiệm! Đơn đang chờ duyệt.");
+}
+function renderOrders(){
+ let html=orders.map(o=>`
+ <div class="order">
+ <b>${escapeHTML(o.id)}</b><br>
+ Tài khoản: ${escapeHTML(o.user)}<br>
+ Gói: ${escapeHTML(o.package)}<br>
+ Giá: ${money(o.price)}<br>
+ Trạng thái: <span class="status">${escapeHTML(o.status)}</span>
+ </div>`).join("");
+ document.getElementById("orders").innerHTML=html||"Chưa có giao dịch.";
+ document.getElementById("adminOrders").innerHTML=orders.map((o,i)=>`
+ <div class="order">
+ <b>${escapeHTML(o.id)}</b><br>
+ ${escapeHTML(o.user)} - ${escapeHTML(o.package)}<br>
+ ${money(o.price)}<br>
+ Phương thức: ${escapeHTML(o.method)}<br>
+ Tham chiếu: ${escapeHTML(o.ref)}<br>
+ <b>${escapeHTML(o.status)}</b><br>
+ <button onclick="approve(${i})">Duyệt</button>
+ <button class="secondary" onclick="reject(${i})">Từ chối</button>
+ </div>`).join("")||"Chưa có đơn hàng.";
+}
+function showAdmin(){
+ document.getElementById("admin").classList.remove("hidden");
+ renderEdit();
+ renderOrders();
+ document.getElementById("admin").scrollIntoView({behavior:"smooth"});
+}
+function hideAdmin(){
+ document.getElementById("admin").classList.add("hidden");
+}
+function renderEdit(){
+ document.getElementById("editProducts").innerHTML=products.map((p,i)=>`
+ <div class="admin-product">
+ <input value="${escapeHTML(p.name)}" id="pname${i}" placeholder="Tên gói">
+ <input type="number" value="${p.price}" id="pprice${i}" placeholder="Giá">
+ <button class="secondary" onclick="removeProduct(${i})">X</button>
+ </div>`).join("");
+}
+function saveProducts(){
+ products=products.map((p,i)=>({
+  name:document.getElementById("pname"+i).value,
+  price:Math.max(0,Number(document.getElementById("pprice"+i).value))
+ }));
+ localStorage.setItem("sr_products",JSON.stringify(products));
+ renderProducts();
+ renderEdit();
+ alert("Đã lưu bảng giá trên trình duyệt này!");
+}
+function addProduct(){
+ products.push({name:"Gói mới",price:0});
+ renderEdit();
+}
+function removeProduct(i){
+ products.splice(i,1);
+ renderEdit();
+}
+function approve(i){
+ orders[i].status="Đã duyệt";
+ saveOrders();
+}
+function reject(i){
+ orders[i].status="Từ chối";
+ saveOrders();
+}
+function saveOrders(){
+ localStorage.setItem("sr_orders",JSON.stringify(orders));
+ renderOrders();
+}
+function escapeHTML(s){
+ return String(s).replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+renderProducts();
+renderOrders();
+</script>
+</body>
+</html>
