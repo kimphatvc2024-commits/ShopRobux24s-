@@ -64,7 +64,6 @@ footer{text-align:center;padding:25px;color:#9299a7;font-size:12px}
 </style>
 </head>
 <body>
-
 <header>
  <div class="nav">
   <div class="brand"><span>SHOP</span>ROBUX24S</div>
@@ -122,7 +121,7 @@ footer{text-align:center;padding:25px;color:#9299a7;font-size:12px}
    <option>200.000đ</option>
    <option>500.000đ</option>
   </select>
-  <input id="reference" placeholder="Mã tham chiếu giao dịch (nếu có)">
+  <input id="reference" placeholder="Mã tham chiếu giao dịch">
   <p class="hint">Không gửi mã PIN hoặc serial thẻ cào qua website. Chỉ gửi mã tham chiếu không nhạy cảm.</p>
   <button class="orange confirm" onclick="placeOrder()">GỬI ĐƠN HÀNG</button>
  </section>
@@ -134,14 +133,24 @@ footer{text-align:center;padding:25px;color:#9299a7;font-size:12px}
 
  <section class="panel hidden" id="admin">
   <h2 class="heading">🔒 QUẢN LÝ ADMIN</h2>
-  <p class="hint">Bản thử nghiệm. Cần triển khai đăng nhập bảo mật và cơ sở dữ liệu trước khi dùng thật.</p>
-  <h3>Quản lý bảng giá</h3>
-  <div id="editProducts"></div>
-  <button class="orange" onclick="addProduct()">+ Thêm gói</button>
-  <button class="orange" onclick="saveProducts()">Lưu bảng giá</button>
-  <hr style="border:0;border-top:1px solid #eee;margin:20px 0">
-  <h3>Quản lý đơn hàng</h3>
-  <div id="adminList">Chưa có đơn.</div>
+
+  <div id="adminLogin">
+   <p class="hint">Đăng nhập tài khoản Admin.</p>
+   <input id="adminEmail" type="email" placeholder="Gmail Admin">
+   <input id="adminPassword" type="password" placeholder="Mật khẩu Admin">
+   <button class="orange confirm" onclick="adminLogin()">Đăng nhập</button>
+  </div>
+
+  <div id="adminContent" class="hidden">
+   <button class="small-btn" onclick="adminLogout()">Đăng xuất Admin</button>
+   <h3>Quản lý bảng giá</h3>
+   <div id="editProducts"></div>
+   <button class="orange" onclick="addProduct()">+ Thêm gói</button>
+   <button class="orange" onclick="saveProducts()">Lưu bảng giá</button>
+   <hr style="border:0;border-top:1px solid #eee;margin:20px 0">
+   <h3>Quản lý đơn hàng</h3>
+   <div id="adminList">Chưa có đơn.</div>
+  </div>
   <button class="small-btn" onclick="hideAdmin()">Đóng Admin</button>
  </section>
 </div>
@@ -162,33 +171,38 @@ footer{text-align:center;padding:25px;color:#9299a7;font-size:12px}
  Website độc lập, không thuộc Roblox Corporation.
 </footer>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const defaultProducts=[
- {name:"80 Robux",price:20000},
- {name:"210 Robux",price:50000},
- {name:"400 Robux",price:100000},
- {name:"800 Robux",price:200000},
- {name:"1700 Robux",price:400000},
- {name:"4500 Robux",price:900000}
-];
+const SUPABASE_URL = "https://qpdivagpwofvogfhdjoc.supabase.co";
+const SUPABASE_KEY = "sb_publishable_Dy9U9O_coX5y4ilJfL9-iQ_u19plQqT";
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-let products=JSON.parse(localStorage.getItem("sr_products")||"null")||defaultProducts;
-let orders=JSON.parse(localStorage.getItem("sr_orders")||"[]");
-let selected=-1;
-let confirmed=false;
+let products = [];
+let orders = [];
+let selected = -1;
+let confirmedUser = "";
+let isAdmin = false;
 
 function money(n){
  return Number(n).toLocaleString("vi-VN")+" VNĐ";
 }
 function safe(s){
- return String(s).replace(/[&<>"']/g,c=>({
- "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ return String(s ?? "").replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
  }[c]));
 }
+
+async function loadProducts(){
+ const {data,error}=await db.from("products").select("*").order("price_vnd");
+ if(error){alert("Không tải được bảng giá: "+error.message);return;}
+ products=data.map(p=>({name:p.name,price:p.price_vnd}));
+ renderProducts();
+}
+
 function renderProducts(){
  document.getElementById("products").innerHTML=products.map((p,i)=>`
- <div class="product ${selected===i?'active':''}" onclick="choose(${i})">
-  ${i===1?'<span class="tag">Phổ biến</span>':''}
+ <div class="product ${selected===i?"active":""}" onclick="choose(${i})">
+  ${i===1?'<span class="tag">Phổ biến</span>':""}
   <div class="product-top">
    <div class="coin">◇</div>
    <div class="coin-count">● ${safe(p.name.replace(" Robux",""))}</div>
@@ -200,87 +214,147 @@ function renderProducts(){
  </div>`).join("");
  updateTotal();
 }
-function choose(i){
- selected=i;
- renderProducts();
-}
+function choose(i){selected=i;renderProducts();}
 function updateTotal(){
- let p=selected>=0?products[selected]:null;
+ const p=products[selected];
  document.getElementById("total").innerText=p?money(p.price):"0 VNĐ";
  document.getElementById("count").innerText=p?"1":"0";
 }
 function confirmUser(){
- let u=document.getElementById("username").value.trim();
+ const u=document.getElementById("username").value.trim();
  if(!u)return alert("Nhập username Roblox!");
- confirmed=true;
- document.getElementById("userMessage").innerText="✓ Đã nhập username: "+u;
- document.getElementById("userMessage").style.color="#16834b";
+ confirmedUser=u;
+ const msg=document.getElementById("userMessage");
+ msg.innerText="✓ Đã xác nhận username: "+u;
+ msg.style.color="#16834b";
 }
 function buyNow(){
- if(!confirmed){
-  alert("Hãy nhập username Roblox và nhấn Xác nhận trước!");
-  document.getElementById("username").focus();
-  return;
+ const user=document.getElementById("username").value.trim();
+ if(!user||user!==confirmedUser){
+  confirmedUser="";
+  return alert("Hãy nhập lại username Roblox và nhấn Xác nhận!");
  }
- if(selected<0)return alert("Hãy chọn gói Robux!");
- document.getElementById("orderInfo").innerHTML=
- `<p>Tài khoản: <b>${safe(document.getElementById("username").value.trim())}</b></p>
- <p>Gói: <b>${safe(products[selected].name)}</b></p>
- <p>Tổng tiền: <b style="color:#e47728">${money(products[selected].price)}</b></p>`;
+ if(selected<0||!products[selected])return alert("Hãy chọn gói Robux!");
+ const p=products[selected];
+ document.getElementById("orderInfo").innerHTML=`
+ <p>Tài khoản: <b>${safe(user)}</b></p>
+ <p>Gói: <b>${safe(p.name)}</b></p>
+ <p>Tổng tiền: <b style="color:#e47728">${money(p.price)}</b></p>`;
  document.getElementById("payment").classList.remove("hidden");
  document.getElementById("payment").scrollIntoView({behavior:"smooth"});
 }
-function placeOrder(){
- let ref=document.getElementById("reference").value.trim();
+async function placeOrder(){
+ const user=document.getElementById("username").value.trim();
+ const ref=document.getElementById("reference").value.trim();
+ const p=products[selected];
+ if(!user||user!==confirmedUser)return alert("Username chưa được xác nhận!");
+ if(!p)return alert("Chưa chọn gói Robux!");
  if(!ref)return alert("Nhập mã tham chiếu giao dịch!");
- let user=document.getElementById("username").value.trim();
- let p=products[selected];
- orders.unshift({
+ const network=document.getElementById("network").value;
+
+ const {error}=await db.from("orders").insert({
+  roblox_username:user,
+  product_name:p.name,
+  price_vnd:p.price,
+  payment_method:"card",
+  status:"pending",
+  network:network,
+  reference:ref
+ });
+ if(error){alert("Không gửi được đơn: "+error.message);return;}
+
+ const history=JSON.parse(localStorage.getItem("sr_history")||"[]");
+ history.unshift({
   id:"SR"+Date.now(),
   user:user,
   name:p.name,
   price:p.price,
-  network:document.getElementById("network").value,
-  ref:ref,
   status:"Chờ duyệt"
  });
- localStorage.setItem("sr_orders",JSON.stringify(orders));
- renderOrders();
+ localStorage.setItem("sr_history",JSON.stringify(history));
+ renderHistory();
  document.getElementById("payment").classList.add("hidden");
  document.getElementById("reference").value="";
- alert("Đã tạo đơn thử nghiệm. Đơn đang chờ duyệt.");
+ alert("Đã gửi đơn! Đơn đang chờ Admin kiểm tra.");
  go("history");
 }
-function renderOrders(){
- document.getElementById("historyList").innerHTML=orders.map(o=>`
+function renderHistory(){
+ const history=JSON.parse(localStorage.getItem("sr_history")||"[]");
+ document.getElementById("historyList").innerHTML=history.map(o=>`
  <div class="order">
- <b>${safe(o.id)}</b><br>
- Username: ${safe(o.user)}<br>
- Gói: ${safe(o.name)}<br>
- Giá: ${money(o.price)}<br>
- Trạng thái: <span class="status">${safe(o.status)}</span>
- </div>`).join("")||"Chưa có đơn hàng.";
-
- document.getElementById("adminList").innerHTML=orders.map((o,i)=>`
- <div class="order">
- <b>${safe(o.id)}</b><br>
- ${safe(o.user)} - ${safe(o.name)}<br>
- ${money(o.price)}<br>
- Nhà mạng: ${safe(o.network)}<br>
- Tham chiếu: ${safe(o.ref)}<br>
- Trạng thái: ${safe(o.status)}<br>
- <button class="orange" onclick="approve(${i})">Duyệt</button>
- <button class="small-btn" onclick="reject(${i})">Từ chối</button>
+  <b>${safe(o.id)}</b><br>
+  Username: ${safe(o.user)}<br>
+  Gói: ${safe(o.name)}<br>
+  Giá: ${money(o.price)}<br>
+  Trạng thái: <span class="status">${safe(o.status)}</span>
  </div>`).join("")||"Chưa có đơn hàng.";
 }
+
 function showAdmin(){
  document.getElementById("admin").classList.remove("hidden");
- renderEdit();
- renderOrders();
+ document.getElementById("adminLogin").classList.toggle("hidden",isAdmin);
+ document.getElementById("adminContent").classList.toggle("hidden",!isAdmin);
+ if(isAdmin)loadAdminData();
  go("admin");
 }
-function hideAdmin(){
- document.getElementById("admin").classList.add("hidden");
+async function adminLogin(){
+ const email=document.getElementById("adminEmail").value.trim();
+ const password=document.getElementById("adminPassword").value;
+ if(!email||!password)return alert("Nhập Gmail và mật khẩu Admin!");
+
+ const {error}=await db.auth.signInWithPassword({email,password});
+ if(error)return alert("Đăng nhập thất bại: "+error.message);
+
+ const {data,error:checkError}=await db.rpc("is_shop_admin");
+ if(checkError||data!==true){
+  await db.auth.signOut();
+  return alert("Tài khoản này không có quyền Admin!");
+ }
+ isAdmin=true;
+ document.getElementById("adminLogin").classList.add("hidden");
+ document.getElementById("adminContent").classList.remove("hidden");
+ document.getElementById("adminPassword").value="";
+ await loadAdminData();
+}
+async function adminLogout(){
+ await db.auth.signOut();
+ isAdmin=false;
+ document.getElementById("adminLogin").classList.remove("hidden");
+ document.getElementById("adminContent").classList.add("hidden");
+ alert("Đã đăng xuất Admin.");
+}
+async function loadAdminData(){
+ if(!isAdmin)return;
+ await loadProducts();
+ const {data,error}=await db.from("orders").select("*").order("created_at",{ascending:false});
+ if(error){alert("Không tải được đơn hàng: "+error.message);return;}
+ orders=data||[];
+ renderOrders();
+ renderEdit();
+}
+function renderOrders(){
+ const labels={pending:"Chờ duyệt",approved:"Đã duyệt",rejected:"Từ chối"};
+ document.getElementById("adminList").innerHTML=orders.map(o=>`
+ <div class="order">
+  <b>${safe(o.id)}</b><br>
+  Username: ${safe(o.roblox_username)}<br>
+  Gói: ${safe(o.product_name)}<br>
+  Giá: ${money(o.price_vnd)}<br>
+  Nhà mạng: ${safe(o.network)}<br>
+  Tham chiếu: ${safe(o.reference)}<br>
+  Trạng thái: <span class="status">${labels[o.status]||safe(o.status)}</span><br>
+  ${o.status==="pending"?`
+   <button class="orange" onclick="updateOrder('${o.id}','approved')">Duyệt</button>
+   <button class="small-btn" onclick="updateOrder('${o.id}','rejected')">Từ chối</button>
+  `:""}
+ </div>`).join("")||"Chưa có đơn hàng.";
+}
+async function updateOrder(id,status){
+ if(!isAdmin)return alert("Chưa đăng nhập Admin!");
+ const {error}=await db.from("orders").update({status}).eq("id",id);
+ if(error){alert("Lỗi cập nhật: "+error.message);return;}
+ await loadAdminData();
+ alert("Đã cập nhật đơn hàng!");
 }
 function renderEdit(){
  document.getElementById("editProducts").innerHTML=products.map((p,i)=>`
@@ -290,46 +364,41 @@ function renderEdit(){
   <button class="small-btn" onclick="removeProduct(${i})">X</button>
  </div>`).join("");
 }
-function saveProducts(){
- let updated=[];
+async function saveProducts(){
+ if(!isAdmin)return alert("Chưa đăng nhập Admin!");
+ const updated=[];
  for(let i=0;i<products.length;i++){
-  let name=document.getElementById("name"+i).value.trim();
-  let price=Number(document.getElementById("price"+i).value);
-  if(!name||!Number.isFinite(price)||price<0)return alert("Kiểm tra tên và giá gói!");
-  updated.push({name,price});
+  const name=document.getElementById("name"+i).value.trim();
+  const price=Number(document.getElementById("price"+i).value);
+  if(!name||!Number.isSafeInteger(price)||price<0)return alert("Kiểm tra tên và giá gói!");
+  if(updated.some(p=>p.name===name))return alert("Tên gói không được trùng!");
+  updated.push({name,price_vnd:price});
  }
- products=updated;
- localStorage.setItem("sr_products",JSON.stringify(products));
- renderProducts();
+ const {error:deleteError}=await db.from("products").delete().neq("name","");
+ if(deleteError)return alert("Không thể cập nhật bảng giá: "+deleteError.message);
+ if(updated.length){
+  const {error}=await db.from("products").insert(updated);
+  if(error){alert("Lỗi lưu giá: "+error.message);await loadProducts();renderEdit();return;}
+ }
+ await loadProducts();
  renderEdit();
- alert("Đã lưu bảng giá trên trình duyệt này!");
+ alert("Đã lưu bảng giá lên Supabase!");
 }
 function addProduct(){
+ if(!isAdmin)return;
  products.push({name:"Gói mới",price:0});
  renderEdit();
 }
 function removeProduct(i){
+ if(!isAdmin)return;
  products.splice(i,1);
  renderEdit();
 }
-function approve(i){
- orders[i].status="Đã duyệt";
- saveOrders();
-}
-function reject(i){
- orders[i].status="Từ chối";
- saveOrders();
-}
-function saveOrders(){
- localStorage.setItem("sr_orders",JSON.stringify(orders));
- renderOrders();
-}
-function go(id){
- document.getElementById(id).scrollIntoView({behavior:"smooth"});
-}
-renderProducts();
-renderOrders();
+function hideAdmin(){document.getElementById("admin").classList.add("hidden");}
+function go(id){document.getElementById(id).scrollIntoView({behavior:"smooth"});}
+
+loadProducts();
+renderHistory();
 </script>
 </body>
- </html>
- 
+</html>
