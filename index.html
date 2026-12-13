@@ -249,7 +249,7 @@ async function placeOrder(){
  const p=products[selected];
  if(!user||user!==confirmedUser)return alert("Username chưa được xác nhận!");
  if(!p)return alert("Chưa chọn gói Robux!");
- if(!ref)return alert("Nhập mã và seri ở đây!");
+ if(!ref)return alert("Nhập mã tham chiếu giao dịch!");
  const network=document.getElementById("network").value;
 
  const {error}=await db.from("orders").insert({
